@@ -1,6 +1,7 @@
-import Stripe from 'stripe'
+﻿import Stripe from 'stripe'
 
 const PRICE_GBP = 2700
+
 const variants = {
   black: 'Midnight Black',
   bone: 'Raw Bone',
@@ -14,23 +15,25 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as { variant?: string; quantity?: number }
     const variant = body.variant === 'bone' ? 'bone' : 'black'
+    const color = variants[variant]
     const quantity = Math.min(10, Math.max(1, Math.floor(Number(body.quantity) || 1)))
     const origin = (process.env.NEXT_PUBLIC_URL || new URL(request.url).origin).replace(/\/$/, '')
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      allowed_payment_method_types: ['card', 'klarna', 'afterpay_clearpay', 'link'],      line_items: [
+      allowed_payment_method_types: ['card', 'klarna', 'afterpay_clearpay', 'link'],
+      line_items: [
         {
           quantity,
           price_data: {
             currency: 'gbp',
             unit_amount: PRICE_GBP,
             product_data: {
-              name: 'Anti-Bureaucracy Cap',
-              description: variants[variant],
+              name: `Anti-Bureaucracy Cap — ${color}`,
+              description: `Color: ${color}`,
               images: [`${origin}/assets/caps.png`],
-              metadata: { variant },
+              metadata: { variant, color },
             },
           },
         },
@@ -47,7 +50,7 @@ export async function POST(request: Request) {
       ],
       success_url: `${origin}/?checkout=success`,
       cancel_url: `${origin}/?checkout=cancelled`,
-      metadata: { variant },
+      metadata: { variant, color },
     })
 
     return Response.json({ url: session.url })
