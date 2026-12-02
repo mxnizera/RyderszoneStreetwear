@@ -975,19 +975,3 @@ footer {
   }
 }
 
-.figma-custom-code-fragment {
-  display: contents;
-}
-.figma-bypass-link {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 9999;
-  transform: translateY(-150%);
-  background: #fff;
-  color: #000;
-  padding: 8px 12px;
-}
-.figma-bypass-link:focus {
-  transform: translateY(0);
-}

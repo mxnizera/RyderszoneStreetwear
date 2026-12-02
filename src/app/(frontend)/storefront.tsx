@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import { AnimatePresence, motion } from 'framer-motion'
-import { loadStripe } from '@stripe/stripe-js'
 import { SiAfterpay, SiApplepay, SiGooglepay, SiKlarna, SiStripe } from 'react-icons/si'
 import { useState } from 'react'
 
@@ -47,8 +46,6 @@ export default function Storefront() {
     setError('')
     setLoading(true)
     try {
-      const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-      if (key) await loadStripe(key)
       const response = await fetch('/api/checkout_sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

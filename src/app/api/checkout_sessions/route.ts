@@ -15,13 +15,12 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { variant?: string; quantity?: number }
     const variant = body.variant === 'bone' ? 'bone' : 'black'
     const quantity = Math.min(10, Math.max(1, Math.floor(Number(body.quantity) || 1)))
-    const origin = process.env.NEXT_PUBLIC_URL || new URL(request.url).origin
+    const origin = (process.env.NEXT_PUBLIC_URL || new URL(request.url).origin).replace(/\/$/, '')
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      allowed_payment_method_types: ['card', 'klarna', 'afterpay_clearpay', 'link'],
-      line_items: [
+      allowed_payment_method_types: ['card', 'klarna', 'afterpay_clearpay', 'link'],      line_items: [
         {
           quantity,
           price_data: {
