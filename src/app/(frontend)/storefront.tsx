@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import Image from 'next/image'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -6,6 +6,7 @@ import { SiAfterpay, SiApplepay, SiGooglepay, SiKlarna, SiStripe } from 'react-i
 import { useState } from 'react'
 
 type Variant = 'black' | 'bone'
+type CartItem = { variant: Variant; quantity: number }
 
 const variants = {
   black: { name: 'Midnight Black', hex: '#101012' },
@@ -38,18 +39,57 @@ function Arrow() {
 export default function Storefront() {
   const [variant, setVariant] = useState<Variant>('black')
   const [cartOpen, setCartOpen] = useState(false)
-  const [quantity, setQuantity] = useState(0)
+  const [quantity, setQuantity] = useState(1)
+  const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const checkout = async (express = false) => {
+  const totalItems = cartItems.reduce((total, item) => total + item.quantity, 0)
+  const subtotal = cartItems.reduce((total, item) => total + item.quantity * 21, 0)
+
+  const addToBag = () => {
+    setCartItems((current) => {
+      const existing = current.find((item) => item.variant === variant)
+      if (existing) {
+        return current.map((item) =>
+          item.variant === variant
+            ? { ...item, quantity: Math.min(10, item.quantity + quantity) }
+            : item,
+        )
+      }
+      return [...current, { variant, quantity: Math.min(10, quantity) }]
+    })
+    setError('')
+    setCartOpen(true)
+  }
+
+  const updateCartQuantity = (itemVariant: Variant, change: number) => {
+    setCartItems((current) =>
+      current
+        .map((item) =>
+          item.variant === itemVariant
+            ? { ...item, quantity: item.quantity + change }
+            : item,
+        )
+        .filter((item) => item.quantity > 0)
+        .map((item) => ({ ...item, quantity: Math.min(10, item.quantity) })),
+    )
+  }
+
+  const checkout = async (express = false, expressItems?: CartItem[]) => {
+    const items = expressItems ?? cartItems
+    if (items.length === 0) {
+      setError('Your bag is empty. Add a cap before checkout.')
+      return
+    }
+
     setError('')
     setLoading(true)
     try {
       const response = await fetch('/api/checkout_sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ variant, quantity: Math.max(1, quantity), express }),
+        body: JSON.stringify({ items, express }),
       })
       const data = await response.json()
       if (!response.ok || !data.url) throw new Error(data.error || 'Checkout is unavailable.')
@@ -79,7 +119,7 @@ export default function Storefront() {
           <span /> DROP 001 // LIMITED RUN — NO RESTOCK
         </div>
         <button className="cart-toggle" onClick={() => setCartOpen(true)}>
-          BAG ({quantity})
+          BAG ({totalItems})
         </button>
       </header>
 
@@ -186,7 +226,7 @@ export default function Storefront() {
             <p className="eyebrow">RYDERSZONE™ // DROP 001</p>
             <h2>ANTI-BUREAUCRACY CAP</h2>
             <div className="price-row">
-              <strong>£27.00 GBP</strong>
+              <strong>£21.00 GBP</strong>
               <span>VAT INCLUDED // UK TRACKED DISPATCH</span>
             </div>
             <div className="rule" />
@@ -199,7 +239,10 @@ export default function Storefront() {
                 <button
                   key={item}
                   className={variant === item ? 'swatch active' : 'swatch'}
-                  onClick={() => setVariant(item)}
+                  onClick={() => {
+  setVariant(item)
+  setQuantity(1)
+}}
                   aria-label={`Select ${variants[item].name}`}
                 >
                   <span style={{ background: variants[item].hex }} />
@@ -215,8 +258,36 @@ export default function Storefront() {
                 </li>
               ))}
             </ul>
-            <button className="fast-buy-button" onClick={() => checkout(true)} disabled={loading}>
-              <span>{loading ? 'CONNECTING...' : 'FAST BUY — £27.00'}</span>
+            <div className="qty product-qty">
+              <span>QUANTITY</span>
+              <div>
+                <button
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                  disabled={quantity <= 1}
+                >
+                  −
+                </button>
+                <b>{quantity}</b>
+                <button
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((current) => Math.min(10, current + 1))}
+                  disabled={quantity >= 10}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <button className="fast-buy-button" onClick={addToBag}>
+              <span>ADD TO BAG</span>
+              <Arrow />
+            </button>
+            <button
+              className="fast-buy-button"
+              onClick={() => checkout(true, [{ variant, quantity }])}
+              disabled={loading}
+            >
+              <span>{loading ? 'CONNECTING...' : 'FAST BUY — £21.00'}</span>
               <Arrow />
             </button>
             <div className="express-marks" aria-label="Express checkout methods">
@@ -227,7 +298,7 @@ export default function Storefront() {
             </div>
             {error && <p className="error">{error}</p>}
             <p className="dispatch">
-              <span /> READY TO DISPATCH · ROYAL MAIL TRACKED
+              <span /> READY TO DISPATCH Â· ROYAL MAIL TRACKED
             </p>
           </div>
         </div>
@@ -371,67 +442,82 @@ export default function Storefront() {
               transition={{ type: 'spring', damping: 30, stiffness: 260 }}
             >
               <div className="cart-head">
-                <strong>YOUR BAG / {quantity || 1}</strong>
+                <strong>YOUR BAG / {totalItems}</strong>
                 <button onClick={() => setCartOpen(false)}>CLOSE ×</button>
               </div>
-              {variant === 'black' ? (
-                <div className="cart-thumb cart-thumb--photo">
-                  <Image
-                    src="/assets/black-front-v2.jpg?rev=4"
-                    alt=""
-                    width={1024}
-                    height={765}
-                    loading="eager"
-                    unoptimized
-                  />
-                </div>
+              {cartItems.length === 0 ? (
+                <p className="cart-note">YOUR BAG IS EMPTY. ADD A CAP TO GET STARTED.</p>
               ) : (
-                <div className="cart-thumb cart-thumb--photo">
-                  <Image
-                    src="/assets/bone-front-v2.jpg?rev=4"
-                    alt=""
-                    width={2400}
-                    height={1792}
-                    loading="eager"
-                    unoptimized
-                  />
-                </div>
+                <>
+                  {cartItems.map((item) => (
+                    <div className="cart-line" key={item.variant}>
+                      <div className="cart-thumb cart-thumb--photo">
+                        <Image
+                          src={
+                            item.variant === 'black'
+                              ? '/assets/black-front-v2.jpg?rev=4'
+                              : '/assets/bone-front-v2.jpg?rev=4'
+                          }
+                          alt={`${variants[item.variant].name} cap`}
+                          width={item.variant === 'black' ? 1024 : 2400}
+                          height={item.variant === 'black' ? 765 : 1792}
+                          unoptimized
+                        />
+                      </div>
+                      <div className="cart-product">
+                        <div>
+                          <strong>ANTI-BUREAUCRACY CAP</strong>
+                          <span>{variants[item.variant].name}</span>
+                        </div>
+                        <strong>£21.00</strong>
+                      </div>
+                      <div className="qty">
+                        <span>QUANTITY</span>
+                        <div>
+                          <button
+                            aria-label={`Remove one ${variants[item.variant].name} cap`}
+                            onClick={() => updateCartQuantity(item.variant, -1)}
+                          >
+                            −
+                          </button>
+                          <b>{item.quantity}</b>
+                          <button
+                            aria-label={`Add one ${variants[item.variant].name} cap`}
+                            onClick={() => updateCartQuantity(item.variant, 1)}
+                            disabled={item.quantity >= 10}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="shipping">
+                    <div>
+                      <span>FREE UK EXPRESS</span>
+                      <span>
+                        {subtotal >= 50 ? 'UNLOCKED' : `ADD £${(50 - subtotal).toFixed(2)} MORE`}
+                      </span>
+                    </div>
+                    <i>
+                      <b style={{ width: `${Math.min(100, (subtotal / 50) * 100)}%` }} />
+                    </i>
+                  </div>
+                  <div className="cart-total">
+                    <span>SUBTOTAL</span>
+                    <strong>£{subtotal.toFixed(2)}</strong>
+                  </div>
+                </>
               )}
-              <div className="cart-product">
-                <div>
-                  <strong>ANTI-BUREAUCRACY CAP</strong>
-                  <span>{variants[variant].name}</span>
-                </div>
-                <strong>£27.00</strong>
-              </div>
-              <div className="qty">
-                <span>QUANTITY</span>
-                <div>
-                  <button onClick={() => setQuantity(Math.max(1, quantity - 1))}>−</button>
-                  <b>{quantity || 1}</b>
-                  <button onClick={() => setQuantity(quantity + 1)}>+</button>
-                </div>
-              </div>
-              <div className="shipping">
-                <div>
-                  <span>FREE UK EXPRESS</span>
-                  <span>
-                    {quantity * 27 >= 50 ? 'UNLOCKED' : `ADD £${50 - (quantity || 1) * 27} MORE`}
-                  </span>
-                </div>
-                <i>
-                  <b style={{ width: `${Math.min(100, (((quantity || 1) * 27) / 50) * 100)}%` }} />
-                </i>
-              </div>
-              <div className="cart-total">
-                <span>SUBTOTAL</span>
-                <strong>£{((quantity || 1) * 27).toFixed(2)}</strong>
-              </div>
-              <button className="checkout" onClick={() => checkout()} disabled={loading}>
+              <button
+                className="checkout"
+                onClick={() => checkout()}
+                disabled={loading || cartItems.length === 0}
+              >
                 {loading ? 'CONNECTING...' : 'SECURE CHECKOUT'} <Arrow />
               </button>
               {error && <p className="error">{error}</p>}
-              <p className="cart-note">TAX INCLUDED · SHIPPING CALCULATED AT CHECKOUT</p>
+              <p className="cart-note">TAX INCLUDED Â· SHIPPING CALCULATED AT CHECKOUT</p>
             </motion.aside>
           </>
         )}
@@ -439,3 +525,4 @@ export default function Storefront() {
     </main>
   )
 }
+
