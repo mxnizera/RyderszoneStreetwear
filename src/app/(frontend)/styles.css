@@ -779,6 +779,14 @@ footer {
   display: flex;
   flex-direction: column;
 }
+.cart-items-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--steel) transparent;
+}
 .cart-head {
   display: flex;
   justify-content: space-between;

@@ -449,6 +449,7 @@ export default function Storefront() {
                 <p className="cart-note">YOUR BAG IS EMPTY. ADD A CAP TO GET STARTED.</p>
               ) : (
                 <>
+                <div className="cart-items-scroll">
                   {cartItems.map((item) => (
                     <div className="cart-line" key={item.variant}>
                       <div className="cart-thumb cart-thumb--photo">
@@ -492,6 +493,7 @@ export default function Storefront() {
                       </div>
                     </div>
                   ))}
+                  </div>
                   <div className="shipping">
                     <div>
                       <span>FREE UK EXPRESS</span>
