@@ -148,8 +148,8 @@ export async function POST(request: Request) {
           },
         },
       ],
-      success_url: `${origin}/?checkout=success`,
-      cancel_url: `${origin}/?checkout=cancelled`,
+      success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/checkout/cancelled`,
       metadata: {
         total_quantity: String(totalQuantity),
         cart: items
